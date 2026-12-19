@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tahoe · Desktop preview</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0c0e14;color:white;font:15px/1.5 system-ui,sans-serif}
+main{height:100svh;position:relative;background:#182568 url(.cache/gtk/wallpaper/MacTahoe-night.jpeg) center/cover}
+header,nav{display:flex;align-items:center;backdrop-filter:blur(28px) saturate(150%);background:#0c102b69}
+header{height:32px;padding:0 1.3vw;gap:18px;font-size:14px;font-weight:600;text-shadow:0 1px 4px #000}
+time{margin-left:auto}
+nav{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);padding:.45em;gap:.32em;border:1px solid #ffffff59;border-radius:1.55em;background:#ffffff36;box-shadow:0 6px 25px #0004}
+nav img{width:min(6rem,9vw,7vh);display:block;filter:drop-shadow(0 2px 3px #0003)}
+nav i{height:3em;border-left:1px solid #ffffff70}
+section{margin:auto;max-width:1080px;padding:3rem 5vw}
+section img{width:100%;border-radius:14px;margin-top:1rem}
+a{color:#aacaff}
+@media(max-width:520px){header{font-size:12px;gap:8px}nav{gap:0;padding:4px}nav i{height:7vw}}
+</style>
+<main aria-label="Simulated desktop with example apps">
+<header><span>●</span> Activities <time>Fri 18 Dec  9:41</time>
+<svg width="66" height="18" viewBox="0 0 66 18" fill="white" aria-label="Network, sound and power">
+<path d="M0 6Q8 -1 16 6L8 15Z M23 6H27L32 2V16L27 12H23Z M48 5H60V13H48Z M64 7H66V11H64Z"/>
+<path d="M35 5Q39 9 35 13M38 2Q44 9 38 16" fill="none" stroke="white" stroke-width="1.6"/>
+<rect x="46" y="3" width="17" height="12" rx="3" stroke="white" fill="none"/></svg></header>
+<nav aria-label="Dock illustration"></nav>
+</main>
+<section><h1>Tahoe Dark</h1>
+<p>The desktop above is a mockup using the actual wallpaper and icons. The clock, dock contents and glass effects are illustrative. Your favorites stay in place.</p>
+<p>Below are the <a href="https://github.com/vinceliuice/MacTahoe-gtk-theme">theme author’s examples</a>. Window controls will be on the left. Some apps use their own styles.</p>
+<img src=".cache/gtk/screenshot01.jpeg" alt="Files, calculator and quick settings">
+<img src=".cache/gtk/screenshot02.jpeg" alt="Dark appearance settings and folders">
+</section>
+<script>
+const dock=document.querySelector('nav');
+for(const id of ['google-chrome','brave-browser','org.gnome.Nautilus','snap-store','code','org.gnome.Terminal','org.gnome.Settings','view-app-grid']){
+ if(id==='view-app-grid') dock.append(document.createElement('i'));
+ const img=new Image();
+ img.alt=id;
+ img.src='.cache/icons/MacTahoe/apps/scalable/'+id+'.svg';
+ dock.append(img);
+}
+</script>
+</html>

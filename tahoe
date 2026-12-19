@@ -1,0 +1,151 @@
+#!/usr/bin/python3
+"""Preview by default. Only apply and restore write desktop preferences."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+from gi.repository import Gio, GLib
+
+root = Path(__file__).resolve().parent
+cache = root / '.cache'
+data = Path(GLib.get_user_data_dir())
+state = Path(GLib.get_user_state_dir()) / 'tahoe-switch'
+backup = state / 'before.json'
+theme = 'MacTahoe-Dark'
+user_theme = 'user-theme@gnome-shell-extensions.gcampax.github.com'
+blur = 'blur-my-shell@aunetx'
+extensions = [user_theme, blur]
+links = {
+    data / 'themes' / theme: theme,
+    data / 'icons/MacTahoe': 'icons/MacTahoe',
+    **{data / 'gnome-shell/extensions' / uid: uid for uid in extensions},
+    **{Path(GLib.get_user_config_dir()) / 'gtk-4.0' / item: theme + '/gtk-4.0/' + item
+       for item in ('assets', 'windows-assets', 'gtk.css')},
+}
+walls = state / 'wallpaper'
+profile = {
+    'desktop.interface': {'color-scheme': 'prefer-dark', 'gtk-theme': theme,
+                          'icon-theme': 'MacTahoe', 'cursor-theme': 'MacTahoe'},
+    'desktop.wm.preferences': {'button-layout': 'close,minimize,maximize:'},
+    'desktop.background': {'picture-uri': (walls / 'MacTahoe-day.jpeg').as_uri(),
+                           'picture-uri-dark': (walls / 'MacTahoe-night.jpeg').as_uri(),
+                           'picture-options': 'zoom'},
+    'shell.extensions.dash-to-dock': {'dock-position': 'BOTTOM', 'extend-height': False,
+                                      'dash-max-icon-size': 48, 'transparency-mode': 'FIXED',
+                                      'background-opacity': 0.38},
+    'shell.extensions.user-theme': {'name': theme},
+}
+
+
+def settings(group):
+    source = Gio.SettingsSchemaSource.get_default()
+    if group == 'shell.extensions.user-theme':
+        base = state if backup.exists() else cache
+        source = Gio.SettingsSchemaSource.new_from_directory(str(base / user_theme / 'schemas'), source, False)
+    schema = source.lookup('org.gnome.' + group, True)
+    if not schema:
+        sys.exit('Missing GNOME schema for ' + group)
+    return Gio.Settings.new_full(schema, None, None)
+
+
+def plan():
+    shell = settings('shell')
+    if shell.get_boolean('disable-user-extensions'):
+        sys.exit('GNOME extensions are disabled globally.')
+    enabled = list(shell.get_strv('enabled-extensions'))
+    disabled = list(shell.get_strv('disabled-extensions'))
+    profile['shell'] = {'enabled-extensions': enabled + [u for u in extensions if u not in enabled],
+                        'disabled-extensions': [u for u in disabled if u not in extensions]}
+    rows = []
+    for group, changes in profile.items():
+        prefs = settings(group)
+        for key, value in changes.items():
+            current = prefs.get_value(key)
+            if current.unpack() == value:
+                continue
+            if not prefs.is_writable(key):
+                sys.exit('Locked preference ' + key)
+            prior = prefs.get_user_value(key)
+            rows.append([group, key, prior.unpack() if prior is not None else None, value])
+            print(f'{key}    {current.unpack()} → {value}')
+    return rows
+
+
+def write(rows, undo=False):
+    for group, key, old, target in rows:
+        prefs = settings(group)
+        current = prefs.get_value(key)
+        if undo and current.unpack() != target:
+            if group != 'shell':
+                continue
+            # Keep unrelated extensions enabled or disabled after the switch.
+            value = [u for u in current.unpack() if u not in extensions]
+            value += [u for u in (old or []) if u in extensions]
+        else:
+            value = old if undo else target
+        if value is None:
+            prefs.reset(key)
+        elif not prefs.set_value(key, GLib.Variant(current.get_type_string(), value)):
+            raise RuntimeError('Could not write ' + key)
+    Gio.Settings.sync()
+
+
+def restore():
+    if not backup.is_file():
+        sys.exit('No Tahoe backup found.')
+    rows = json.loads(backup.read_text())
+    write(reversed(rows), undo=True)
+    for path, name in links.items():
+        if path.is_symlink() and path.readlink() == state / name:
+            path.unlink()
+    shutil.rmtree(state)
+    print('Restored. Sign out and back in to refresh GNOME Shell.')
+
+
+def apply():
+    if state.exists():
+        sys.exit('Existing Tahoe state. Restore before applying again.')
+    if 'GNOME Shell 46.' not in subprocess.check_output(['gnome-shell', '--version'], text=True):
+        sys.exit('This profile targets GNOME Shell 46.')
+    for path in links:
+        if os.path.lexists(path):
+            sys.exit(f'Will not replace existing {path}')
+    if not (cache / 'icons/.ready').exists():
+        sys.exit('Run ./tahoe preview first.')
+    rows = plan()
+    state.mkdir(parents=True, mode=0o700)
+    try:
+        for name in [theme, 'icons/MacTahoe', *extensions]:
+            shutil.copytree(cache / name, state / name, symlinks=True)
+        shutil.copytree(cache / 'gtk/wallpaper', walls)
+        backup.write_text(json.dumps(rows, indent=2))
+    except BaseException:
+        shutil.rmtree(state)
+        raise
+    try:
+        for path, name in links.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.symlink_to(state / name)
+        write(rows)
+    except BaseException:
+        restore()
+        raise
+    print('Applied. Sign out and back in to load the Shell extensions.')
+
+
+if __name__ == '__main__':
+    command = sys.argv[1:] or ['preview']
+    if command == ['preview']:
+        subprocess.run([root / 'prepare'], check=True)
+        print('Open', (root / 'preview.html').as_uri(), flush=True)
+        plan()
+        print('No desktop changes made.')
+    elif command == ['apply']:
+        apply()
+    elif command == ['restore']:
+        restore()
+    else:
+        sys.exit('Usage: ./tahoe [preview|apply|restore]')

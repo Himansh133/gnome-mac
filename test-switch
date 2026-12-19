@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+home=$(mktemp -d)
+trap 'rm -rf "$home"' EXIT
+export HOME="$home" XDG_DATA_HOME="$home/data" XDG_CONFIG_HOME="$home/config" XDG_STATE_HOME="$home/state" XDG_CACHE_HOME="$home/cache"
+export GSETTINGS_BACKEND=keyfile DBUS_SESSION_BUS_ADDRESS=unix:path="$home/no-bus"
+gsettings set org.gnome.desktop.interface icon-theme Original
+gsettings set org.gnome.shell enabled-extensions "['ubuntu-dock@ubuntu.com']"
+./tahoe preview
+test ! -e "$home/state/tahoe-switch"
+test "$(gsettings get org.gnome.desktop.interface icon-theme)" = "'Original'"
+mkdir -p "$home/config/gtk-4.0"
+touch "$home/config/gtk-4.0/gtk.css"
+if ./tahoe apply; then exit 1; fi
+rm "$home/config/gtk-4.0/gtk.css"
+./tahoe apply
+test "$(gsettings get org.gnome.desktop.interface icon-theme)" = "'MacTahoe'"
+test "$(gsettings get org.gnome.shell.extensions.dash-to-dock dock-position)" = "'BOTTOM'"
+test -f "$home/data/icons/MacTahoe/cursors/left_ptr"
+test -f "$home/config/gtk-4.0/windows-assets/titlebutton-close-dark.png"
+test -f "$home/data/themes/MacTahoe-Dark/gnome-shell/gnome-shell.css"
+test -f "$home/data/gnome-shell/extensions/blur-my-shell@aunetx/extension.js"
+if ./tahoe apply; then exit 1; fi
+./tahoe restore
+test "$(gsettings get org.gnome.desktop.interface icon-theme)" = "'Original'"
+test "$(gsettings get org.gnome.shell enabled-extensions)" = "['ubuntu-dock@ubuntu.com']"
+test ! -e "$home/state/tahoe-switch"
+test -z "$(find "$home/data" "$home/config" -type l)"
+echo 'Isolated round trip passed.'

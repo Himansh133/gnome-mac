@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+mkdir -p .cache
+cd .cache
+fetch() {
+  if [[ ! -d $1/.git ]]; then
+    git init -q "$1"
+    git -C "$1" fetch --depth=1 "https://github.com/vinceliuice/MacTahoe-$1-theme.git" "$2"
+    git -C "$1" checkout -q --detach FETCH_HEAD
+  fi
+  [[ $(git -C "$1" rev-parse HEAD) == "$2" && -z $(git -C "$1" status --porcelain) ]] ||
+    { echo "Unexpected $1 checkout. Move .cache aside and retry." >&2; exit 1; }
+}
+fetch gtk 1e45e19f510edb8cde18fa84d6cd5319f60b086b
+fetch icon 839848b9a8a38a92a6936e30c4abe35cc6f2546d
+if [[ ! -f icons/.ready ]]; then
+  mkdir -p icons
+  bash icon/install.sh -d "$PWD/icons"
+  touch icons/.ready
+fi
+tar xf gtk/release/MacTahoe-Dark.tar.xz
+extension() {
+  if [[ ! -f $1.zip ]]; then
+    curl -fsSL --retry 2 "https://extensions.gnome.org/download-extension/$1.shell-extension.zip?version_tag=$2" -o "$1.part"
+    mv "$1.part" "$1.zip"
+  fi
+  echo "$3  $1.zip" | sha256sum -c -
+  unzip -qo "$1.zip" -d "$1"
+  glib-compile-schemas "$1/schemas"
+}
+extension user-theme@gnome-shell-extensions.gcampax.github.com 61748 3a81c880cada5b8e18d30f0ec65a16a44bf88cdca51038a0af5ed48e63cbfa98
+extension blur-my-shell@aunetx 80151 7e4a3474bc8a4771abab1c13c2e1c6db6e73ece532ee00714042f39ec94bde4e
