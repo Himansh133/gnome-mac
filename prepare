@@ -22,12 +22,12 @@ fi
 tar xf gtk/release/MacTahoe-Dark.tar.xz
 extension() {
   if [[ ! -f $1.zip ]]; then
-    curl -fsSL --retry 2 "https://extensions.gnome.org/download-extension/$1.shell-extension.zip?version_tag=$2" -o "$1.part"
+    curl -fsSL --connect-timeout 10 --max-time 45 --retry 2 "https://extensions.gnome.org/extension-data/${1/@/}.v$2.shell-extension.zip" -o "$1.part"
     mv "$1.part" "$1.zip"
   fi
   echo "$3  $1.zip" | sha256sum -c -
   unzip -qo "$1.zip" -d "$1"
   glib-compile-schemas "$1/schemas"
 }
-extension user-theme@gnome-shell-extensions.gcampax.github.com 61748 3a81c880cada5b8e18d30f0ec65a16a44bf88cdca51038a0af5ed48e63cbfa98
-extension blur-my-shell@aunetx 80151 7e4a3474bc8a4771abab1c13c2e1c6db6e73ece532ee00714042f39ec94bde4e
+extension user-theme@gnome-shell-extensions.gcampax.github.com 60 3a81c880cada5b8e18d30f0ec65a16a44bf88cdca51038a0af5ed48e63cbfa98
+extension blur-my-shell@aunetx 80 7e4a3474bc8a4771abab1c13c2e1c6db6e73ece532ee00714042f39ec94bde4e
